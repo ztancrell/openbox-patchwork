@@ -1782,9 +1782,20 @@ static gboolean frame_animate_iconify(gpointer p)
     return time > 0; /* repeat until we're out of time */
 }
 
+static void frame_iconify_animation_timer_destroyed(gpointer data)
+{
+    ObFrame *self = data;
+
+    /* glib is destroying the timer, it must not be removed again */
+    self->iconify_animation_timer = 0;
+    frame_end_iconify_animation(self);
+}
+
 void frame_end_iconify_animation(gpointer data)
 {
     ObFrame *self = data;
+    guint timer = self->iconify_animation_timer;
+
     /* see if there is an animation going */
     if (self->iconify_animation_going == 0) return;
 
@@ -1802,6 +1813,11 @@ void frame_end_iconify_animation(gpointer data)
     /* we're not animating any more ! */
     self->iconify_animation_going = 0;
     self->iconify_animation_timer = 0;
+
+    /* when ended from outside the timer (a move/resize starting), the timer
+       is still live and would fire on the frame after it is freed */
+    if (timer)
+        g_source_remove(timer);
 
     XMoveResizeWindow(obt_display, self->window,
                       self->area.x, self->area.y,
@@ -1850,7 +1866,7 @@ void frame_begin_iconify_animation(ObFrame *self, gboolean iconifying)
             g_timeout_add_full(G_PRIORITY_DEFAULT,
                                FRAME_ANIMATE_ICONIFY_STEP_TIME,
                                frame_animate_iconify, self,
-                               frame_end_iconify_animation);
+                               frame_iconify_animation_timer_destroyed);
                                
 
         /* do the first step */

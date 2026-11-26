@@ -25,6 +25,12 @@ upstream Openbox maintainers.
   (such as 8 or 4 bits) is skipped, windows made transient for each other no
   longer recurse until the stack overflows, and a group-transient window that
   leaves its group stops being group-transient instead of failing an assert.
+  Client messages are covered too: `_NET_RESTACK_WINDOW` naming a sibling
+  Openbox does not manage, a `_NET_WM_STATE` toggle of a state Openbox does
+  not know, and `_NET_MOVERESIZE_WINDOW` with a zero width or height are
+  handled instead of crashing or aborting. Starting a move or resize during
+  the iconify animation now stops the animation timer, so it cannot fire on a
+  frame freed when the window closes.
 - **Bounded image handling** rejects unreasonable image and icon dimensions
   before size calculations and allocations.
 - **Session restore fixes** correct fullscreen coordinates and replace

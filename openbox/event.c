@@ -1539,7 +1539,8 @@ static void event_handle_client(ObClient *client, XEvent *e)
                 y = client->area.y;
 
             if (e->xclient.data.l[0] & 1 << 10) {
-                w = e->xclient.data.l[3];
+                /* a window can't be smaller than 1x1 */
+                w = MAX(e->xclient.data.l[3], 1);
 
                 /* if x was not given, then use gravity to figure out the new
                    x.  the reference point should not be moved */
@@ -1550,7 +1551,7 @@ static void event_handle_client(ObClient *client, XEvent *e)
                 w = client->area.width;
 
             if (e->xclient.data.l[0] & 1 << 11) {
-                h = e->xclient.data.l[4];
+                h = MAX(e->xclient.data.l[4], 1);
 
                 /* same for y */
                 if (!(e->xclient.data.l[0] & 1 << 9))
@@ -1579,12 +1580,12 @@ static void event_handle_client(ObClient *client, XEvent *e)
                 ObWindow *sibling = NULL;
                 if (e->xclient.data.l[1]) {
                     ObWindow *win = window_find(e->xclient.data.l[1]);
-                    if (WINDOW_IS_CLIENT(win) &&
+                    if (win && WINDOW_IS_CLIENT(win) &&
                         WINDOW_AS_CLIENT(win) != client)
                     {
                         sibling = win;
                     }
-                    if (WINDOW_IS_DOCK(win))
+                    if (win && WINDOW_IS_DOCK(win))
                     {
                         sibling = win;
                     }

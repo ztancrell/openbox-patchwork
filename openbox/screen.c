@@ -1696,6 +1696,7 @@ typedef struct {
 guint screen_find_monitor(const Rect *search)
 {
     guint i;
+    Rect nonempty;
     guint mostpx_index = screen_num_monitors;
     glong mostpx = 0;
     guint closest_distance_index = screen_num_monitors;
@@ -1726,6 +1727,15 @@ guint screen_find_monitor(const Rect *search)
        request to add back the intersection of the subtracted rect with AREA.
        vice versa for a rect in |counted| that is getting added back.
     */
+
+    /* an empty rect touches monitors but covers no pixels on any of them,
+       so no monitor would be picked. count it as the pixel at its position */
+    if (search->width < 1 || search->height < 1) {
+        nonempty = *search;
+        nonempty.width = MAX(nonempty.width, 1);
+        nonempty.height = MAX(nonempty.height, 1);
+        search = &nonempty;
+    }
 
     if (config_primary_monitor_index < screen_num_monitors) {
         const Rect *monitor;

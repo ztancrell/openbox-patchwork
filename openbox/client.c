@@ -4197,7 +4197,8 @@ void client_set_state(ObClient *self, Atom action, glong data1, glong data2)
             else if (state == OBT_PROP_ATOM(OB_WM_STATE_UNDECORATED))
                 value = undecorated;
             else
-                g_assert_not_reached();
+                /* a state we don't know, sent by the client; ignore it */
+                continue;
             action = value ? OBT_PROP_ATOM(NET_WM_STATE_REMOVE) :
                              OBT_PROP_ATOM(NET_WM_STATE_ADD);
         }
