@@ -535,6 +535,21 @@ gboolean RrPixmapToRGBA(const RrInstance *inst,
     if (!xi)
         return FALSE;
 
+    /* RrIncreaseDepth only converts these; any client can hand us a pixmap
+       of another depth (e.g. 8 or 4), so fail softly instead of aborting */
+    if (xi->bits_per_pixel != 32 && xi->bits_per_pixel != 16 &&
+        xi->bits_per_pixel != 1)
+    {
+        static gboolean warned = FALSE;
+        if (!warned) {
+            g_message("Ignoring pixmap with unsupported bits per pixel (%i)",
+                      xi->bits_per_pixel);
+            warned = TRUE;
+        }
+        XDestroyImage(xi);
+        return FALSE;
+    }
+
     if (mask) {
         xm = XGetImage(RrDisplay(inst), mask,
                        0, 0, mw, mh, 0xffffffff, ZPixmap);

@@ -20,7 +20,11 @@ upstream Openbox maintainers.
 - **Safe X11 text parsing** bounds property reads while preserving valid,
   length-delimited window titles that do not contain a trailing NUL byte.
 - **Runtime crash guards** handle destroyed windows and invalid restored
-  geometry without aborting the entire window manager.
+  geometry without aborting the entire window manager. Client-supplied hints
+  can no longer crash it either: a legacy icon pixmap of an unsupported depth
+  (such as 8 or 4 bits) is skipped, windows made transient for each other no
+  longer recurse until the stack overflows, and a group-transient window that
+  leaves its group stops being group-transient instead of failing an assert.
 - **Bounded image handling** rejects unreasonable image and icon dimensions
   before size calculations and allocations.
 - **Session restore fixes** correct fullscreen coordinates and replace

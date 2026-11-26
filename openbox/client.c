@@ -1518,6 +1518,7 @@ static void client_update_transient_tree(ObClient *self,
     GSList *it, *next;
     GSList *direct_transients = NULL;
     ObClient *c;
+    gboolean parent_is_child;
 
     g_assert(!oldgtran || oldgroup);
     g_assert(!newgtran || newgroup);
@@ -1537,6 +1538,11 @@ static void client_update_transient_tree(ObClient *self,
     if (oldgroup == newgroup &&
         oldgtran == newgtran &&
         oldparent == newparent) return;
+
+    /* Check this before the tree is taken apart below: afterwards our
+       children are unlinked from us and a cycle (two windows transient for
+       each other) would no longer be seen */
+    parent_is_child = newparent && client_is_direct_child(self, newparent);
 
     /** Remove the client from the transient tree **/
 
@@ -1583,7 +1589,7 @@ static void client_update_transient_tree(ObClient *self,
     */
     else if (newparent &&
              /* don't make ourself its child if it is already our child */
-             !client_is_direct_child(self, newparent) &&
+             !parent_is_child &&
              client_normal(newparent))
     {
         newparent->transients = g_slist_prepend(newparent->transients, self);
@@ -2151,6 +2157,7 @@ void client_update_wmhints(ObClient *self)
             (self->group ? self->group->leader : None))
         {
             ObGroup *oldgroup = self->group;
+            gboolean oldgtran = self->transient_for_group;
 
             /* remove from the old group if there was one */
             if (self->group) {
@@ -2164,12 +2171,14 @@ void client_update_wmhints(ObClient *self)
             }
 
             /* Put ourselves into the new group's transient tree, and remove
-               ourselves from the old group's */
+               ourselves from the old group's. Without a group we can't be
+               transient for one any more */
             client_update_transient_tree(self, oldgroup, self->group,
-                                         self->transient_for_group,
-                                         self->transient_for_group,
+                                         oldgtran,
+                                         oldgtran && self->group,
                                          client_direct_parent(self),
                                          client_direct_parent(self));
+            self->transient_for_group = oldgtran && self->group;
 
             /* Lastly, being in a group, or not, can change if the window is
                transient for anything.
@@ -2192,7 +2201,7 @@ void client_update_wmhints(ObClient *self)
             */
             if (self->transient &&
                 ((self->parents == NULL && oldgroup == NULL) ||
-                 (self->transient_for_group && !self->group)))
+                 (oldgtran && !self->group)))
                 client_update_transient_for(self);
         }
 
