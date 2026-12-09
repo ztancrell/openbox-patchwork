@@ -1,0 +1,43 @@
+# Homestead fork only: builds openbox on Arch as zpt-artix's openbox-homestead PKGBUILD does (same deps,
+# bootstrap and configure flags). Build only. Runs on push to main (not for docs-only pushes), weekly,
+# and by hand.
+name: fork-ci
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'README*'
+      - 'CHANGELOG'
+  schedule:
+    - cron: '23 3 * * 0'  # Sundays
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fork-ci-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  arch:
+    if: github.repository_owner == 'ztancrell'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git startup-notification libxml2 libxinerama \
+            libxrandr libxcursor pango imlib2 librsvg libsm
+      - name: Build
+        run: |
+          # The man pages' .1.in are committed, but a checkout can leave their .1.sgml newer, and make
+          # would then regenerate them with docbook-to-man, which Arch does not package.
+          touch doc/*.1.in
+          ./bootstrap
+          ./configure --prefix=/usr --sysconfdir=/etc --libexecdir=/usr/lib/openbox \
+            --with-x --enable-startup-notification --enable-debug
+          make -j"$(nproc)"
