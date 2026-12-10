@@ -38,7 +38,9 @@
 static void pixel_data_to_pixmap(RrAppearance *l,
                                  gint x, gint y, gint w, gint h);
 
-Pixmap RrPaintPixmap(RrAppearance *a, gint w, gint h)
+/* With reuse, paint into the existing pixmap and xftdraw when the size is
+   unchanged, and return None as there is no old pixmap to free. */
+static Pixmap paint_pixmap(RrAppearance *a, gint w, gint h, gboolean reuse)
 {
     gint i, transferred = 0, force_transfer = 0;
     Pixmap oldp = None;
@@ -61,20 +63,22 @@ Pixmap RrPaintPixmap(RrAppearance *a, gint w, gint h)
 
     resized = (a->w != w || a->h != h);
 
-    oldp = a->pixmap; /* save to free after changing the visible pixmap */
-    a->pixmap = XCreatePixmap(RrDisplay(a->inst),
-                              RrRootWindow(a->inst),
-                              w, h, RrDepth(a->inst));
+    if (!(reuse && !resized && a->pixmap != None && a->xftdraw != NULL)) {
+        oldp = a->pixmap; /* save to free after changing the visible pixmap */
+        a->pixmap = XCreatePixmap(RrDisplay(a->inst),
+                                  RrRootWindow(a->inst),
+                                  w, h, RrDepth(a->inst));
 
-    g_assert(a->pixmap != None);
-    a->w = w;
-    a->h = h;
+        g_assert(a->pixmap != None);
+        a->w = w;
+        a->h = h;
 
-    if (a->xftdraw != NULL)
-        XftDrawDestroy(a->xftdraw);
-    a->xftdraw = XftDrawCreate(RrDisplay(a->inst), a->pixmap,
-                               RrVisual(a->inst), RrColormap(a->inst));
-    g_assert(a->xftdraw != NULL);
+        if (a->xftdraw != NULL)
+            XftDrawDestroy(a->xftdraw);
+        a->xftdraw = XftDrawCreate(RrDisplay(a->inst), a->pixmap,
+                                   RrVisual(a->inst), RrColormap(a->inst));
+        g_assert(a->xftdraw != NULL);
+    }
 
     if (resized) {
         g_free(a->surface.pixel_data);
@@ -187,11 +191,23 @@ Pixmap RrPaintPixmap(RrAppearance *a, gint w, gint h)
     return oldp;
 }
 
+Pixmap RrPaintPixmap(RrAppearance *a, gint w, gint h)
+{
+    /* callers may keep the returned pixmap, so always make a new one */
+    a->pixmap_win = None;
+    return paint_pixmap(a, w, h, FALSE);
+}
+
 void RrPaint(RrAppearance *a, Window win, gint w, gint h)
 {
     Pixmap oldp;
 
-    oldp = RrPaintPixmap(a, w, h);
+    /* Reuse the pixmap only for the window it is already the background of.
+       X keeps a reference to a background pixmap rather than a copy, so
+       redrawing a pixmap another window still shows would change that
+       window too (theme appearances are shared, e.g. by menu entries). */
+    oldp = paint_pixmap(a, w, h, a->pixmap_win == win);
+    a->pixmap_win = win;
     XSetWindowBackgroundPixmap(RrDisplay(a->inst), win, a->pixmap);
     XClearWindow(RrDisplay(a->inst), win);
     /* free this after changing the visible pixmap */
@@ -315,6 +331,7 @@ RrAppearance *RrAppearanceCopy(RrAppearance *orig)
     copy->pixmap = None;
     copy->xftdraw = NULL;
     copy->w = copy->h = 0;
+    copy->pixmap_win = None;
     return copy;
 }
 

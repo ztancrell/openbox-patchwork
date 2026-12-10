@@ -231,6 +231,8 @@ struct _RrAppearance {
 
     /* cached for internal use */
     gint w, h;
+    /* the window RrPaint last set pixmap as the background of */
+    Window pixmap_win;
 };
 
 /*! Holds a RGBA image picture */
