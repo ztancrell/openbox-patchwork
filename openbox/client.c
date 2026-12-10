@@ -1840,42 +1840,50 @@ void client_update_opacity(ObClient *self)
         OBT_PROP_ERASE(self->frame->window, NET_WM_WINDOW_OPACITY);
 }
 
-void client_update_normal_hints(ObClient *realself)
+void client_update_normal_hints(ObClient *self)
 {
     XSizeHints size = {0};
     glong ret;
-    ObClient *self = g_new(ObClient, 1);
+    /* parse into locals and assign them only once every hint is valid */
+    guint positioned = self->positioned;
+    guint sized = self->sized;
+    gint gravity = self->gravity;
+    gfloat min_ratio = 0.0f, max_ratio = 0.0f;
+    Size size_inc, base_size, min_size, max_size;
 
     /* defaults */
-    realself->min_ratio = 0.0f;
-    realself->max_ratio = 0.0f;
-    SIZE_SET(realself->size_inc, 1, 1);
-    SIZE_SET(realself->base_size, -1, -1);
-    SIZE_SET(realself->min_size, 0, 0);
-    SIZE_SET(realself->max_size, G_MAXINT, G_MAXINT);
+    self->min_ratio = 0.0f;
+    self->max_ratio = 0.0f;
+    SIZE_SET(self->size_inc, 1, 1);
+    SIZE_SET(self->base_size, -1, -1);
+    SIZE_SET(self->min_size, 0, 0);
+    SIZE_SET(self->max_size, G_MAXINT, G_MAXINT);
 
-    memcpy(self, realself, sizeof(ObClient));
+    size_inc = self->size_inc;
+    base_size = self->base_size;
+    min_size = self->min_size;
+    max_size = self->max_size;
 
     /* get the hints from the window */
     if (XGetWMNormalHints(obt_display, self->window, &size, &ret)) {
         /* normal windows can't request placement! har har
         if (!client_normal(self))
         */
-        self->positioned = (size.flags & (PPosition|USPosition));
-        self->sized = (size.flags & (PSize|USSize));
+        positioned = (size.flags & (PPosition|USPosition));
+        sized = (size.flags & (PSize|USSize));
 
         if (size.flags & PWinGravity)
-            self->gravity = size.win_gravity;
+            gravity = size.win_gravity;
 
         if (size.flags & PAspect) {
             if ((unsigned int)size.min_aspect.x > 4096 ||
                 (unsigned int)size.min_aspect.y > 4096)
                 goto invalid_hints;
             if (size.min_aspect.y)
-                self->min_ratio =
+                min_ratio =
                     (gfloat) size.min_aspect.x / size.min_aspect.y;
             if (size.max_aspect.y)
-                self->max_ratio =
+                max_ratio =
                     (gfloat) size.max_aspect.x / size.max_aspect.y;
         }
 
@@ -1883,44 +1891,51 @@ void client_update_normal_hints(ObClient *realself)
             if ((unsigned int)size.min_width > 4096 ||
                 (unsigned int)size.min_height > 4096)
                 goto invalid_hints;
-            SIZE_SET(self->min_size, size.min_width, size.min_height);
+            SIZE_SET(min_size, size.min_width, size.min_height);
         }
 
         if (size.flags & PMaxSize) {
             if ((unsigned int)size.max_width > 4096 ||
                 (unsigned int)size.max_height > 4096)
                 goto invalid_hints;
-            SIZE_SET(self->max_size, size.max_width, size.max_height);
+            SIZE_SET(max_size, size.max_width, size.max_height);
         }
 
         if (size.flags & PBaseSize) {
             if ((unsigned int)size.base_width > 4096 ||
                 (unsigned int)size.base_height > 4096)
                 goto invalid_hints;
-            SIZE_SET(self->base_size, size.base_width, size.base_height);
+            SIZE_SET(base_size, size.base_width, size.base_height);
         }
 
         if (size.flags & PResizeInc && size.width_inc && size.height_inc) {
             if ((unsigned int)size.width_inc > 4096 ||
                 (unsigned int)size.height_inc > 4096)
                 goto invalid_hints;
-            SIZE_SET(self->size_inc, size.width_inc, size.height_inc);
+            SIZE_SET(size_inc, size.width_inc, size.height_inc);
         }
 
         ob_debug("Normal hints: min size (%d %d) max size (%d %d)",
-                 self->min_size.width, self->min_size.height,
-                 self->max_size.width, self->max_size.height);
+                 min_size.width, min_size.height,
+                 max_size.width, max_size.height);
         ob_debug("size inc (%d %d) base size (%d %d)",
-                 self->size_inc.width, self->size_inc.height,
-                 self->base_size.width, self->base_size.height);
+                 size_inc.width, size_inc.height,
+                 base_size.width, base_size.height);
     }
     else
         ob_debug("Normal hints: not set");
-    memcpy(realself, self, sizeof(ObClient));
-    g_free(self);
+
+    self->positioned = positioned;
+    self->sized = sized;
+    self->gravity = gravity;
+    self->min_ratio = min_ratio;
+    self->max_ratio = max_ratio;
+    self->size_inc = size_inc;
+    self->base_size = base_size;
+    self->min_size = min_size;
+    self->max_size = max_size;
     return;
 invalid_hints:
-    g_free(self);
     ob_debug("Normal hints: corruption detected, not setting anything");
 }
 
