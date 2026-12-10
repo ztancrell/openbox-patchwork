@@ -37,8 +37,8 @@ upstream Openbox maintainers.
   quadratic duplicate matching with an ownership-safe hash-table pass.
 - **Responsive pipe menus** collect command output through the event loop, so
   a slow script no longer blocks window-manager input.
-- **Reduced X11 waits** pipeline batch client validation when XCB is available
-  and flush mouse-drag updates without waiting for server completion.
+- **Reduced X11 waits** validate only new windows and the focus-cycle
+  candidate instead of every window, and flush mouse-drag updates without waiting for server completion.
 - **Additional hardening** covers theme-number parsing, fullscreen stacking,
   and GDM socket path handling.
 
@@ -94,7 +94,7 @@ python3 tests/async-pipemenu.py
 ```
 
 XCB validation is enabled automatically when `x11-xcb` and `xcb` development
-packages are available. Use `./configure --disable-xcb` to build the original
+packages are available. The XCB batch path currently has no caller. Use `./configure --disable-xcb` to build the original
 Xlib validation path. See [performance notes](PERFORMANCE.md) for behavior,
 validation results, and remaining limitations.
 

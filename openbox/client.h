@@ -578,6 +578,10 @@ gboolean client_validate(ObClient *self);
 /*! Remove invalid clients before exposing or iterating the client list. */
 void client_validate_all(void);
 
+/*! Check this client for staleness once a second for the next few seconds,
+  unmanaging it if its window is gone */
+void client_schedule_validation(ObClient *self);
+
 /*! Sets the wm_state to the specified value */
 void client_set_wm_state(ObClient *self, glong state);
 

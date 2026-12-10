@@ -80,8 +80,12 @@ static GSList  *client_destroy_notifies = NULL;
 static RrImage *client_default_icon     = NULL;
 static guint    client_validation_timer = 0;
 static guint    client_validation_rounds = 0;
+/* XIDs of the clients the validation timer checks; XIDs, not ObClient
+   pointers, so a client unmanaged meanwhile can't leave a dangling entry */
+static GSList  *client_validation_windows = NULL;
 
 static gboolean client_get_all(ObClient *self, gboolean real);
+static gboolean client_validate_internal(ObClient *self, gboolean sync);
 static void client_get_startup_id(ObClient *self);
 static void client_get_session_ids(ObClient *self);
 static void client_save_app_rule_values(ObClient *self);
@@ -124,18 +128,47 @@ static void client_setup_decor_undecorated(ObClient *self);
 
 static gboolean client_validation_timeout(gpointer data)
 {
+    GSList *it, *next;
+
     (void)data;
 
-    client_validate_all();
-    if (--client_validation_rounds)
+    /* One synchronization fills the local event queue for the whole set */
+    XSync(obt_display, FALSE);
+
+    for (it = client_validation_windows; it; it = next) {
+        Window xid = (Window)GPOINTER_TO_SIZE(it->data);
+        ObWindow *w = window_find(xid);
+
+        next = g_slist_next(it);
+        if (!w || !WINDOW_IS_CLIENT(w)) {
+            /* already unmanaged */
+            client_validation_windows =
+                g_slist_delete_link(client_validation_windows, it);
+        } else if (!client_validate_internal(WINDOW_AS_CLIENT(w), FALSE)) {
+            client_validation_windows =
+                g_slist_delete_link(client_validation_windows, it);
+            client_unmanage(WINDOW_AS_CLIENT(w));
+        }
+    }
+
+    if (--client_validation_rounds && client_validation_windows)
         return TRUE;
 
+    g_slist_free(client_validation_windows);
+    client_validation_windows = NULL;
+    client_validation_rounds = 0;
     client_validation_timer = 0;
     return FALSE;
 }
 
-static void client_schedule_validation(void)
+void client_schedule_validation(ObClient *self)
 {
+    gpointer xid = GSIZE_TO_POINTER(self->window);
+
+    if (!g_slist_find(client_validation_windows, xid))
+        client_validation_windows =
+            g_slist_prepend(client_validation_windows, xid);
+
     if (client_validation_timer)
         g_source_remove(client_validation_timer);
 
@@ -170,6 +203,8 @@ void client_shutdown(gboolean reconfig)
         client_validation_timer = 0;
         client_validation_rounds = 0;
     }
+    g_slist_free(client_validation_windows);
+    client_validation_windows = NULL;
 }
 
 static void client_call_notifies(ObClient *self, GSList *list)
@@ -579,7 +614,7 @@ void client_manage(Window window, ObPrompt *prompt)
     /* update the list hints */
     client_set_list();
 
-    client_schedule_validation();
+    client_schedule_validation(self);
 
     /* free the ObAppSettings shallow copy */
     g_slice_free(ObAppSettings, settings);

@@ -99,6 +99,17 @@ void focus_cycle_reorder()
     }
 }
 
+/* Validate only the client about to become the target, not every client.
+   A stale one is skipped and handed to the validation timer: unmanaging it
+   here would re-enter the cycle through focus_cycle_addremove(). */
+static gboolean focus_cycle_alive(ObClient *c)
+{
+    if (client_validate(c))
+        return TRUE;
+    client_schedule_validation(c);
+    return FALSE;
+}
+
 ObClient* focus_cycle(gboolean forward, gboolean all_desktops,
                       gboolean nonhilite_windows,
                       gboolean dock_windows, gboolean desktop_windows,
@@ -116,9 +127,6 @@ ObClient* focus_cycle(gboolean forward, gboolean all_desktops,
         goto done_cycle;
     } else if (done)
         goto done_cycle;
-
-    if (focus_cycle_target == NULL)
-        client_validate_all();
 
     if (!focus_order)
         goto done_cycle;
@@ -150,7 +158,7 @@ ObClient* focus_cycle(gboolean forward, gboolean all_desktops,
             if (it == NULL) it = g_list_last(list);
         }
         ft = it->data;
-        if (focus_cycle_valid(ft)) {
+        if (focus_cycle_valid(ft) && focus_cycle_alive(ft)) {
             if (ft != focus_cycle_target) { /* prevents flicker */
                 focus_cycle_target = ft;
                 focus_cycle_type = OB_CYCLE_NORMAL;
@@ -288,9 +296,6 @@ ObClient* focus_directional_cycle(ObDirection dir, gboolean dock_windows,
     } else if (done && interactive)
         goto done_cycle;
 
-    if (focus_cycle_target == NULL)
-        client_validate_all();
-
     if (!focus_order)
         goto done_cycle;
 
@@ -319,6 +324,9 @@ ObClient* focus_directional_cycle(ObDirection dir, gboolean dock_windows,
                 break;
             }
     }
+
+    if (ft && !focus_cycle_alive(ft))
+        ft = NULL;
 
     if (ft && ft != focus_cycle_target) {/* prevents flicker */
         focus_cycle_target = ft;

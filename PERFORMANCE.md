@@ -21,6 +21,12 @@ Xlib retains ownership of X events. This reduces serial request/reply waits but
 still waits for the batch to finish. Without the optional `x11-xcb` and `xcb`
 development packages, or with `--disable-xcb`, the original Xlib path is used.
 
+Superseded: nothing calls the batch `client_validate_all()` any more. The
+post-map timer checks only the newly managed clients
+(`client_validation_timeout()` in `openbox/client.c`), and focus cycling
+validates only the client it is about to pick (`focus_cycle_alive()` in
+`openbox/focus_cycle.c`); a stale candidate is skipped and left to the timer.
+
 Mouse dragging now uses `XFlush()` after a movement batch instead of `XSync()`.
 The next edge-warp calculation uses the coordinates already in the motion event.
 The separate synchronization calls that collect keyboard pointer-warp events
