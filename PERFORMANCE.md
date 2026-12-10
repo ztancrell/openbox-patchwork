@@ -29,6 +29,9 @@ validates only the client it is about to pick (`focus_cycle_alive()` in
 
 Mouse dragging now uses `XFlush()` after a movement batch instead of `XSync()`.
 The next edge-warp calculation uses the coordinates already in the motion event.
+Superseded: the drag handler no longer merges motion events or flushes itself.
+`event_hack_mods()` in `openbox/event.c` already merges queued motion, and the
+`XFlush()` at the end of `client_configure()` in `openbox/client.c` sends the move.
 The separate synchronization calls that collect keyboard pointer-warp events
 remain in place.
 
