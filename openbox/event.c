@@ -317,6 +317,31 @@ static void event_hack_mods(XEvent *e)
     }
 }
 
+/* The client properties handled by the PropertyNotify case in
+   event_handle_client().  Keep the two lists in step. */
+static gboolean event_property_handled(Atom a)
+{
+    return (a == XA_WM_NORMAL_HINTS ||
+            a == OBT_PROP_ATOM(MOTIF_WM_HINTS) ||
+            a == XA_WM_HINTS ||
+            a == XA_WM_TRANSIENT_FOR ||
+            a == OBT_PROP_ATOM(NET_WM_NAME) ||
+            a == OBT_PROP_ATOM(WM_NAME) ||
+            a == OBT_PROP_ATOM(NET_WM_ICON_NAME) ||
+            a == OBT_PROP_ATOM(WM_ICON_NAME) ||
+            a == OBT_PROP_ATOM(WM_PROTOCOLS) ||
+            a == OBT_PROP_ATOM(NET_WM_STRUT) ||
+            a == OBT_PROP_ATOM(NET_WM_STRUT_PARTIAL) ||
+            a == OBT_PROP_ATOM(NET_WM_ICON) ||
+            a == OBT_PROP_ATOM(NET_WM_ICON_GEOMETRY) ||
+            a == OBT_PROP_ATOM(NET_WM_USER_TIME) ||
+            a == OBT_PROP_ATOM(NET_WM_WINDOW_OPACITY)
+#ifdef SYNC
+            || a == OBT_PROP_ATOM(NET_WM_SYNC_REQUEST_COUNTER)
+#endif
+            );
+}
+
 static gboolean wanted_focusevent(XEvent *e, gboolean in_client_only)
 {
     gint mode = e->xfocus.mode;
@@ -1623,10 +1648,13 @@ static void event_handle_client(ObClient *client, XEvent *e)
         }
         break;
     case PropertyNotify:
+        msgtype = e->xproperty.atom;
+
+        /* ignore properties we don't handle before paying for validation */
+        if (!event_property_handled(msgtype)) break;
+
         /* validate cuz we query stuff off the client here */
         if (!client_validate(client)) break;
-
-        msgtype = e->xproperty.atom;
 
         /* ignore changes to some properties if there is another change
            coming in the queue */
