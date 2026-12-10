@@ -4195,6 +4195,8 @@ void client_set_state(ObClient *self, Atom action, glong data1, glong data2)
     gboolean demands_attention = self->demands_attention;
     gboolean above = self->above;
     gboolean below = self->below;
+    gboolean skip_taskbar = self->skip_taskbar;
+    gboolean skip_pager = self->skip_pager;
     gint i;
     gboolean value;
 
@@ -4276,6 +4278,16 @@ void client_set_state(ObClient *self, Atom action, glong data1, glong data2)
             undecorated = value;
         }
     }
+
+    /* nothing changed: skip rewriting _NET_WM_STATE and the repaint */
+    if (shaded == self->shaded && fullscreen == self->fullscreen &&
+        undecorated == self->undecorated && max_horz == self->max_horz &&
+        max_vert == self->max_vert && modal == self->modal &&
+        iconic == self->iconic &&
+        demands_attention == self->demands_attention &&
+        above == self->above && below == self->below &&
+        skip_taskbar == self->skip_taskbar && skip_pager == self->skip_pager)
+        return;
 
     if (max_horz != self->max_horz || max_vert != self->max_vert) {
         if (max_horz != self->max_horz && max_vert != self->max_vert) {
