@@ -2254,6 +2254,7 @@ void client_update_title(ObClient *self)
 {
     gchar *data = NULL;
     gchar *visible = NULL;
+    gboolean changed = FALSE;
 
     g_free(self->original_title);
 
@@ -2301,11 +2302,9 @@ void client_update_title(ObClient *self)
         OBT_PROP_SETS(self->window, NET_WM_VISIBLE_NAME, visible);
         g_free(self->title);
         self->title = visible;
+        changed = TRUE;
     } else
         g_free(visible);
-
-    if (self->frame)
-        frame_adjust_title(self->frame);
 
     /* update the icon title */
     data = NULL;
@@ -2337,8 +2336,13 @@ void client_update_title(ObClient *self)
         OBT_PROP_SETS(self->window, NET_WM_VISIBLE_ICON_NAME, visible);
         g_free(self->icon_title);
         self->icon_title = visible;
+        changed = TRUE;
     } else
         g_free(visible);
+
+    /* repaint only when a title actually changed */
+    if (changed && self->frame)
+        frame_adjust_title(self->frame);
 }
 
 void client_update_strut(ObClient *self)
