@@ -526,6 +526,9 @@ static void reverse_bits(gchar *c, gint n)
                (*c * 0x8020UL & 0x88440UL)) * 0x10101UL) >> 16;
 }
 
+/* the largest pixmap, per side, that RrPixmapToRGBA will copy */
+#define PIXMAP_MAX_SIZE 256
+
 gboolean RrPixmapToRGBA(const RrInstance *inst,
                         Pixmap pmap, Pixmap mask,
                         gint *w, gint *h, RrPixel32 **data)
@@ -537,6 +540,12 @@ gboolean RrPixmapToRGBA(const RrInstance *inst,
 
     if (!XGetGeometry(RrDisplay(inst), pmap,
                       &xr, &xx, &xy, &pw, &ph, &xb, &xd))
+        return FALSE;
+
+    /* any client can name any pixmap here, and it is copied whole from the
+       server (callers hold a server grab meanwhile); legacy icons are 16 to
+       64 pixels, so refuse anything far larger */
+    if (pw > PIXMAP_MAX_SIZE || ph > PIXMAP_MAX_SIZE)
         return FALSE;
 
     if (mask) {
