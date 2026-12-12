@@ -2631,21 +2631,18 @@ static void client_get_session_ids(ObClient *self)
         got = OBT_PROP_GETSS(self->window, WM_COMMAND, &ss);
 
     if (got) {
-        /* merge/mash them all together */
-        gchar *merge = NULL;
+        /* merge/mash them all together. append to one growing buffer:
+           copying the merged string again for every piece is quadratic, and
+           a client can send hundreds of thousands of pieces */
+        GString *merge = g_string_new(NULL);
         gint i;
 
-        for (i = 0; ss[i]; ++i) {
-            gchar *tmp = merge;
-            if (merge)
-                merge = g_strconcat(merge, ss[i], NULL);
-            else
-                merge = g_strconcat(ss[i], NULL);
-            g_free(tmp);
-        }
+        for (i = 0; ss[i]; ++i)
+            g_string_append(merge, ss[i]);
         g_strfreev(ss);
 
-        self->wm_command = merge;
+        /* no pieces at all leaves the command unset, as before */
+        self->wm_command = g_string_free(merge, i == 0);
     }
 
     /* get the WM_CLIENT_MACHINE */
