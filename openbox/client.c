@@ -2297,6 +2297,24 @@ void client_update_wmhints(ObClient *self)
     focus_cycle_addremove(self, TRUE);
 }
 
+/* Titles are read, converted, copied, written back to the window and laid out
+   whole by pango on every change, and a client can send one of a megabyte.
+   Nothing shows more than a few hundred characters of a title, so read and
+   keep this many bytes. */
+#define TITLE_MAX_BYTES 4096
+
+static void client_truncate_title(gchar *title)
+{
+    gchar *end;
+
+    if (strlen(title) <= TITLE_MAX_BYTES) return;
+
+    /* don't cut a UTF-8 character in half */
+    end = title + TITLE_MAX_BYTES;
+    while (end > title && (*end & 0xc0) == 0x80) --end;
+    *end = '\0';
+}
+
 void client_update_title(ObClient *self)
 {
     gchar *data = NULL;
@@ -2306,11 +2324,14 @@ void client_update_title(ObClient *self)
     g_free(self->original_title);
 
     /* try netwm */
-    if (!OBT_PROP_GETS_UTF8(self->window, NET_WM_NAME, &data)) {
+    if (!OBT_PROP_GETS_UTF8_HEAD(self->window, NET_WM_NAME,
+                                 TITLE_MAX_BYTES, &data)) {
         /* try _NET_WM_NAME with any encoding (some apps use STRING) */
-        if (!OBT_PROP_GETS(self->window, NET_WM_NAME, &data)) {
+        if (!OBT_PROP_GETS_HEAD(self->window, NET_WM_NAME,
+                                TITLE_MAX_BYTES, &data)) {
             /* try old x stuff */
-            if (!OBT_PROP_GETS(self->window, WM_NAME, &data)) {
+            if (!OBT_PROP_GETS_HEAD(self->window, WM_NAME,
+                                    TITLE_MAX_BYTES, &data)) {
                 if (self->transient) {
     /*
     GNOME alert windows are not given titles:
@@ -2328,6 +2349,7 @@ void client_update_title(ObClient *self)
             }
         }
     }
+    client_truncate_title(data);
     self->original_title = g_strdup(data);
 
     if (self->client_machine) {
@@ -2357,12 +2379,16 @@ void client_update_title(ObClient *self)
     data = NULL;
 
     /* try netwm */
-    if (!OBT_PROP_GETS_UTF8(self->window, NET_WM_ICON_NAME, &data))
+    if (!OBT_PROP_GETS_UTF8_HEAD(self->window, NET_WM_ICON_NAME,
+                                 TITLE_MAX_BYTES, &data))
         /* try _NET_WM_ICON_NAME with any encoding */
-        if (!OBT_PROP_GETS(self->window, NET_WM_ICON_NAME, &data))
+        if (!OBT_PROP_GETS_HEAD(self->window, NET_WM_ICON_NAME,
+                                TITLE_MAX_BYTES, &data))
             /* try old x stuff */
-            if (!OBT_PROP_GETS(self->window, WM_ICON_NAME, &data))
+            if (!OBT_PROP_GETS_HEAD(self->window, WM_ICON_NAME,
+                                    TITLE_MAX_BYTES, &data))
                 data = g_strdup(self->title);
+    client_truncate_title(data);
 
     if (self->client_machine) {
         visible = g_strdup_printf("%s (%s)", data, self->client_machine);

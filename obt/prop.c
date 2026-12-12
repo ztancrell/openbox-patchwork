@@ -301,23 +301,39 @@ static gboolean get_all(Window win, Atom prop, Atom type, gint size,
   @param tprop The XTextProperty to fill out.
   @param type 0 to get text of any type, or a value from
     ObtPropTextType to restrict the value to a specific type.
+  @param head 0 to read the whole property, which fails when it is over
+    1 MiB. Otherwise, read only about this many bytes from the start of a
+    longer property.
   @return TRUE if the text was read and validated against the @type, and FALSE
     otherwise.
 */
 static gboolean get_text_property(Window win, Atom prop,
-                                  XTextProperty *tprop, ObtPropTextType type)
+                                  XTextProperty *tprop, ObtPropTextType type,
+                                  gulong head)
 {
     gulong bytes_left;
     gint status;
 
     memset(tprop, 0, sizeof(*tprop));
-    status = XGetWindowProperty(obt_display, win, prop, 0, 1024 * 1024 / 4,
-                               FALSE, AnyPropertyType, &tprop->encoding,
-                               &tprop->format, &tprop->nitems, &bytes_left,
-                               &tprop->value);
-    if (status != Success || bytes_left || !tprop->nitems ||
+    status = XGetWindowProperty(obt_display, win, prop, 0,
+                                head ? (head + 3) / 4 : 1024 * 1024 / 4,
+                                FALSE, AnyPropertyType, &tprop->encoding,
+                                &tprop->format, &tprop->nitems, &bytes_left,
+                                &tprop->value);
+    if (status != Success || (bytes_left && !head) || !tprop->nitems ||
         tprop->format != 8)
         return FALSE;
+    if (bytes_left && tprop->encoding == OBT_PROP_ATOM(UTF8_STRING)) {
+        /* the cut may be inside a UTF-8 character: drop the last one */
+        while (tprop->nitems > 1 &&
+               (tprop->value[tprop->nitems - 1] & 0xc0) == 0x80)
+            --tprop->nitems;
+        if (tprop->nitems > 1)
+            --tprop->nitems;
+    }
+    /* lean: a cut COMPOUND_TEXT value is used as it is. If the cut makes its
+       conversion fail, the caller falls back as for any other bad value;
+       trimming it would need a parser for its escape sequences. */
     if (!type)
         return TRUE; /* no type checking */
     switch (type) {
@@ -523,11 +539,17 @@ gboolean obt_prop_get_array32(Window win, Atom prop, Atom type, guint32 **ret,
 gboolean obt_prop_get_text(Window win, Atom prop, ObtPropTextType type,
                            gchar **ret_string)
 {
+    return obt_prop_get_text_head(win, prop, type, 0, ret_string);
+}
+
+gboolean obt_prop_get_text_head(Window win, Atom prop, ObtPropTextType type,
+                                gulong head, gchar **ret_string)
+{
     XTextProperty tprop;
     gchar *str;
     gboolean ret = FALSE;
 
-    if (get_text_property(win, prop, &tprop, type)) {
+    if (get_text_property(win, prop, &tprop, type, head)) {
         str = (gchar*)convert_text_property(&tprop, type, 1);
 
         if (str) {
@@ -547,7 +569,7 @@ gboolean obt_prop_get_array_text(Window win, Atom prop,
     gchar **strs;
     gboolean ret = FALSE;
 
-    if (get_text_property(win, prop, &tprop, type)) {
+    if (get_text_property(win, prop, &tprop, type, 0)) {
         strs = (gchar**)convert_text_property(&tprop, type, -1);
 
         if (strs) {

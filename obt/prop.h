@@ -253,6 +253,10 @@ gboolean obt_prop_get_array32(Window win, Atom prop, Atom type, guint32 **ret,
 
 gboolean obt_prop_get_text(Window win, Atom prop, ObtPropTextType type,
                            gchar **ret);
+/*! Like obt_prop_get_text(), but when @head is not 0, a property longer than
+  that many bytes is cut to about that length instead of being read whole. */
+gboolean obt_prop_get_text_head(Window win, Atom prop, ObtPropTextType type,
+                                gulong head, gchar **ret);
 gboolean obt_prop_get_array_text(Window win, Atom prop,
                                  ObtPropTextType type,
                                  gchar ***ret);
@@ -296,6 +300,12 @@ void obt_prop_message_to(Window to, Window about, Atom messagetype,
     OBT_PROP_GETSS_TYPE(win, prop, UTF8_STRING, ret)
 #define OBT_PROP_GETS_XPCS(win, prop, ret) \
     OBT_PROP_GETS_TYPE(win, prop, STRING_XPCS, ret)
+
+#define OBT_PROP_GETS_HEAD(win, prop, head, ret) \
+    (obt_prop_get_text_head(win, OBT_PROP_ATOM(prop), 0, head, ret))
+#define OBT_PROP_GETS_UTF8_HEAD(win, prop, head, ret) \
+    (obt_prop_get_text_head(win, OBT_PROP_ATOM(prop), \
+                            OBT_PROP_TEXT_UTF8_STRING, head, ret))
 
 #define OBT_PROP_SET32(win, prop, type, val) \
     (obt_prop_set32(win, OBT_PROP_ATOM(prop), OBT_PROP_ATOM(type), val))
