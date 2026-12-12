@@ -1907,7 +1907,9 @@ void client_update_normal_hints(ObClient *self)
 
         if (size.flags & PAspect) {
             if ((unsigned int)size.min_aspect.x > 4096 ||
-                (unsigned int)size.min_aspect.y > 4096)
+                (unsigned int)size.min_aspect.y > 4096 ||
+                (unsigned int)size.max_aspect.x > 4096 ||
+                (unsigned int)size.max_aspect.y > 4096)
                 goto invalid_hints;
             if (size.min_aspect.y)
                 min_ratio =
