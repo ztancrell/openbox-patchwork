@@ -1544,6 +1544,27 @@ void client_update_transient_for(ObClient *self)
 
 }
 
+/* Every group transient is linked to every normal window in its group, and
+   the tree walks (layers, focus, stacking) visit each of those links, so a
+   client mapping thousands of both makes each walk cost millions of steps.
+   Only this many group transients per group are linked; any beyond that are
+   left without parents, like a group transient in a group with no normal
+   windows. Real groups have a handful of them (dialogs, tool windows). */
+#define GROUP_TRANSIENTS_MAX 64
+
+/*! The number of group transients in the group that are linked to parents */
+static guint client_group_transients_linked(ObGroup *group)
+{
+    GSList *it;
+    guint n = 0;
+
+    for (it = group->members; it; it = g_slist_next(it)) {
+        ObClient *c = it->data;
+        if (c->transient_for_group && c->parents) ++n;
+    }
+    return n;
+}
+
 static void client_update_transient_tree(ObClient *self,
                                          ObGroup *oldgroup, ObGroup *newgroup,
                                          gboolean oldgtran, gboolean newgtran,
@@ -1602,9 +1623,13 @@ static void client_update_transient_tree(ObClient *self,
     /** Re-add the client to the transient tree **/
 
     /* If we're transient for a group then we need to add ourselves to all our
-       parents */
+       parents, unless the group has its fill of linked group transients (we
+       have no parents at this point, so we are not counted ourselves) */
     if (newgtran) {
-        for (it = newgroup->members; it; it = g_slist_next(it)) {
+        const gboolean room =
+            client_group_transients_linked(newgroup) < GROUP_TRANSIENTS_MAX;
+
+        for (it = newgroup->members; room && it; it = g_slist_next(it)) {
             c = it->data;
             if (c != self &&
                 !client_search_top_direct_parent(c)->transient_for_group &&
@@ -1645,12 +1670,17 @@ static void client_update_transient_tree(ObClient *self,
          !client_search_top_direct_parent(newparent)->transient_for_group) &&
         client_normal(self))
     {
+        guint linked = client_group_transients_linked(newgroup);
+
         for (it = newgroup->members; it; it = g_slist_next(it)) {
             c = it->data;
             if (c != self && c->transient_for_group &&
+                /* one without parents only gets us while there is room */
+                (c->parents || linked < GROUP_TRANSIENTS_MAX) &&
                 /* Don't make it our child if it is already our parent */
                 !client_is_direct_child(c, self))
             {
+                if (!c->parents) ++linked;
                 self->transients = g_slist_prepend(self->transients, c);
                 c->parents = g_slist_prepend(c->parents, self);
             }
