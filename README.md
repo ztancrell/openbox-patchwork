@@ -1,5 +1,7 @@
 # Openbox Patchwork
 
+> *AI-assisted*: my changes in this fork. I direct, test and ship; AI helps with the work. [My other projects and their tags](https://github.com/ztancrell)
+
 > An unofficial, AI-assisted Openbox maintenance fork focused on stability,
 > compatibility, and defensive hardening.
 
