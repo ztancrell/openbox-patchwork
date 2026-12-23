@@ -1,7 +1,6 @@
 # Openbox Patchwork
 
-> [!NOTE]
-> **AI-assisted fork changes** <sup>[About my tags](https://github.com/ztancrell)</sup>
+[![AI-assisted fork changes](https://raw.githubusercontent.com/ztancrell/ztancrell/main/imgs/ai-assisted-fork.svg)](https://github.com/ztancrell)
 
 > An unofficial, AI-assisted Openbox maintenance fork focused on stability,
 > compatibility, and defensive hardening.
